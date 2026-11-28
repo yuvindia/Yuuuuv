@@ -41,7 +41,7 @@ async function upload(f){const ext=(f.name.split(".").pop()||"bin").toLowerCase(
 const toast=t=>{const d=h("div",{class:"toast"},t);document.body.append(d);setTimeout(()=>d.remove(),2200)};
 function sheet(...k){const bk=h("div",{class:"bk",onclick:e=>{if(e.target===bk)bk.remove()}},h("div",{class:"sheet"},...k));document.body.append(bk);return bk}
 const skel=n=>h("div",{},...Array.from({length:n},()=>h("div",{class:"sk"})));
-const top=(t,...r)=>h("header",{},h("span",{class:"logo"},t),...r);
+const tbar=(t,...r)=>h("header",{},h("span",{class:"logo"},t),...r);
 const btop=(t,back,...r)=>h("header",{},ib("back",back||main),h("span",{},t),...r);
 const ids=async(col,other,val)=>{const {data}=await sb.from("follows").select(other).eq(col,val);return(data||[]).map(r=>r[other])};
 const followingOf=u=>ids("follower","following",u),followersOf=u=>ids("following","follower",u);
