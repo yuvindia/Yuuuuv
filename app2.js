@@ -3,7 +3,7 @@ let homeTab=ls.get("htab","for");
 function homeView(){
  const fd=h("div",{id:"fd"}),st=h("div",{class:"stories"});
  const tabs=h("div",{class:"tabs"},...[["for","For you"],["fol","Following"]].map(([k,t])=>h("div",{class:"tb"+(homeTab===k?" on":""),onclick:()=>{homeTab=k;ls.set("htab",k);homeView()}},t)));
- show(top("yuuuuv",ib("plus",compose)),h("div",{class:"scr"},st,tabs,fd));
+ show(tbar("yuuuuv",ib("plus",compose)),h("div",{class:"scr"},st,tabs,fd));
  const c=ls.get("feed_"+homeTab);
  if(c)renderFeed(fd,c);else fd.append(skel(3));
  loadStories(st);loadFeed(fd);
@@ -75,4 +75,4 @@ async function openComments(pid){
  const load=async()=>{const {data}=await sb.from("comments").select("*,profiles(username,verified)").eq("post_id",pid).order("created_at");list.replaceChildren(...(data||[]).map(c=>h("div",{class:"cm"},nameEl(c.profiles||{})," ",c.body,h("small",{class:"ago"}," "+ago(c.created_at)))));if(!data||!data.length)list.textContent="No comments yet"};
  sheet(h("b",{},"Comments"),list,inp,h("button",{class:"btn",onclick:async()=>{const t=inp.value.trim();if(!t)return;inp.value="";await sb.from("comments").insert({post_id:pid,user_id:me.id,body:t});load()}},"Post"));
  load();
-  }
+}
