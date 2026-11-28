@@ -155,23 +155,30 @@ async function profileView(uid, back) {
     };
 
     const r = await Promise.all([
-        cnt("following", uid), // Followers count
-        cnt("follower", uid),  // Following count
+        cnt("following", uid),
+        cnt("follower", uid),
 
         sb.from("posts")
             .select("*")
             .eq("owner", uid)
             .order("created_at", { ascending: false }),
 
-        followersOf(uid), // People following this profile
-        followingOf(uid), // People this profile follows
+        followersOf(uid),
+        followingOf(uid),
 
         friendsOf(uid),
         friendsOf(me.id)
     ]);
 
-    const followersCount = r[0];
+    const realFollowersCount = r[0];
     const followingCount = r[1];
+
+    // Custom profile count for testing
+    const followersCount =
+        p.username === "yuuuuv"
+            ? 4500000
+            : realFollowersCount;
+
     const posts = r[2].data || [];
     const followerIds = r[3] || [];
     const followingIds = r[4] || [];
