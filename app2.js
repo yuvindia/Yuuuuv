@@ -3,7 +3,7 @@ let homeTab=ls.get("htab","for");
 function homeView(){
  const fd=h("div",{id:"fd"}),st=h("div",{class:"stories"});
  const tabs=h("div",{class:"tabs"},...[["for","For you"],["fol","Following"]].map(([k,t])=>h("div",{class:"tb"+(homeTab===k?" on":""),onclick:()=>{homeTab=k;ls.set("htab",k);homeView()}},t)));
- show(tbar("yuuuuv",ib("plus",compose)),h("div",{class:"scr"},st,tabs,fd));
+ show(tbar("yuuuuv",ib("plus",createMenu)),h("div",{class:"scr"},st,tabs,fd));
  const c=ls.get("feed_"+homeTab);
  if(c)renderFeed(fd,c);else fd.append(skel(3));
  loadStories(st);loadFeed(fd);
@@ -34,7 +34,7 @@ function viewStories(arr,i=0){
 async function loadStories(st){
  const {data}=await sb.from("glows").select("*,profiles(id,username,avatar_url,verified)").order("created_at");
  const by={};(data||[]).forEach(g=>{(by[g.owner]=by[g.owner]||[]).push(g)});
- st.replaceChildren(h("div",{class:"sb add",onclick:()=>pick(async f=>{try{toast("Uploading…");const url=await upload(f);await sb.from("glows").insert({owner:me.id,media_url:url});homeView()}catch(e){toast(e.message)}})},h("div",{class:"av"},"＋"),"Your story"));
+ st.replaceChildren(h("div",{class:"sb add",onclick:addStory},h("div",{class:"av"},"＋"),"Your story"));
  Object.keys(by).sort((a,b)=>a===me.id?-1:b===me.id?1:0).forEach(o=>{const pr=by[o][0].profiles||{username:"user"};st.append(h("div",{class:"sb",onclick:()=>viewStories(by[o])},av(pr),pr.username))});
 }
 function card(p,lk,cm){
@@ -75,4 +75,9 @@ async function openComments(pid){
  const load=async()=>{const {data}=await sb.from("comments").select("*,profiles(username,verified)").eq("post_id",pid).order("created_at");list.replaceChildren(...(data||[]).map(c=>h("div",{class:"cm"},nameEl(c.profiles||{})," ",c.body,h("small",{class:"ago"}," "+ago(c.created_at)))));if(!data||!data.length)list.textContent="No comments yet"};
  sheet(h("b",{},"Comments"),list,inp,h("button",{class:"btn",onclick:async()=>{const t=inp.value.trim();if(!t)return;inp.value="";await sb.from("comments").insert({post_id:pid,user_id:me.id,body:t});load()}},"Post"));
  load();
+}
+function addStory(){pick(async f=>{try{toast("Uploading story…");const url=await upload(f);const {error}=await sb.from("glows").insert({owner:me.id,media_url:url});if(error)throw error;toast("Story added");tab="home";main()}catch(e){toast(e.message)}})}
+function createMenu(){
+ const r=(t,s,fn)=>h("div",{class:"sr",onclick:()=>{bk.remove();fn()}},h("div",{class:"grow"},t,h("small",{},s)),ic("chev",20));
+ const bk=sheet(h("b",{},"Create"),r("Post","Photo, text or both",compose),r("Story","Photo that disappears after 24 hours",addStory),r("FLIQ video","Short video reel",upFliq));
 }
