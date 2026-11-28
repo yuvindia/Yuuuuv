@@ -1,5 +1,5 @@
-
 /* SEARCH */
+
 async function toggleFollow(p, btn, cls) {
     if (myFollowing.has(p.id)) {
         const { error } = await sb.from("follows")
@@ -32,6 +32,7 @@ async function toggleFollow(p, btn, cls) {
     btn.className = cls + (myFollowing.has(p.id) ? " o" : "");
 }
 
+
 function personRow(p, back) {
     const btn = h(
         "button",
@@ -57,6 +58,7 @@ function personRow(p, back) {
         p.id === me.id ? null : btn
     );
 }
+
 
 function searchView() {
     const q = h("input", {
@@ -110,7 +112,9 @@ function searchView() {
 
 
 /* PROFILE */
+
 let ptab = "grid";
+
 
 async function profileView(uid, back) {
     const own = uid === me.id;
@@ -127,6 +131,7 @@ async function profileView(uid, back) {
         h("div", { class: "scr" }, skel(2))
     );
 
+    // LOAD PROFILE
     const { data: p, error: profileError } = await sb
         .from("profiles")
         .select("*")
@@ -140,10 +145,14 @@ async function profileView(uid, back) {
         );
     }
 
+    // COUNT FOLLOWERS AND FOLLOWING
     const cnt = async (column, value) => {
         const { count, error } = await sb
             .from("follows")
-            .select("*", { count: "exact", head: true })
+            .select("*", {
+                count: "exact",
+                head: true
+            })
             .eq(column, value);
 
         if (error) {
@@ -154,6 +163,7 @@ async function profileView(uid, back) {
         return count || 0;
     };
 
+    // LOAD PROFILE DATA
     const r = await Promise.all([
         cnt("following", uid),
         cnt("follower", uid),
@@ -161,7 +171,9 @@ async function profileView(uid, back) {
         sb.from("posts")
             .select("*")
             .eq("owner", uid)
-            .order("created_at", { ascending: false }),
+            .order("created_at", {
+                ascending: false
+            }),
 
         followersOf(uid),
         followingOf(uid),
@@ -173,15 +185,31 @@ async function profileView(uid, back) {
     const realFollowersCount = r[0];
     const followingCount = r[1];
 
-    // Custom profile count for testing
+    // DATABASE FOLLOWER COUNT OVERRIDE
     const followersCount =
-        p.username === "yuuuuv"
-            ? 4500000
+        p.follower_count_override !== null &&
+        p.follower_count_override !== undefined
+            ? Number(p.follower_count_override)
             : realFollowersCount;
 
+    // FORMAT FOLLOWER COUNT
+    const formatCount = (count) => {
+        if (count >= 1000000) {
+            return (count / 1000000).toFixed(1) + "M";
+        }
+
+        if (count >= 1000) {
+            return (count / 1000).toFixed(1) + "K";
+        }
+
+        return String(count);
+    };
+
     const posts = r[2].data || [];
+
     const followerIds = r[3] || [];
     const followingIds = r[4] || [];
+
     const theirFr = r[5] || [];
     const myFr = r[6] || [];
 
@@ -191,6 +219,7 @@ async function profileView(uid, back) {
 
     const toProfile = () => profileView(uid, back);
 
+    // PROFILE STATISTICS
     const stat = (n, label, fn) =>
         h(
             "div",
@@ -213,18 +242,27 @@ async function profileView(uid, back) {
         ),
 
         stat(
-            String(followersCount),
+            formatCount(followersCount),
             "followers",
-            () => listView("Followers", followerIds, toProfile)
+            () => listView(
+                "Followers",
+                followerIds,
+                toProfile
+            )
         ),
 
         stat(
-            String(followingCount),
+            formatCount(followingCount),
             "following",
-            () => listView("Following", followingIds, toProfile)
+            () => listView(
+                "Following",
+                followingIds,
+                toProfile
+            )
         )
     );
 
+    // PROFILE HEADER
     const body = h(
         "div",
         { class: "scr" },
@@ -240,10 +278,13 @@ async function profileView(uid, back) {
             "div",
             { class: "pinfo" },
             nameEl(p),
-            p.bio ? h("div", { class: "pbio" }, p.bio) : null
+            p.bio
+                ? h("div", { class: "pbio" }, p.bio)
+                : null
         )
     );
 
+    // OWN PROFILE BUTTONS
     if (own) {
         body.append(
             h(
@@ -280,12 +321,16 @@ async function profileView(uid, back) {
             )
         );
     } else {
+        // OTHER PROFILE BUTTONS
         const fb = h(
             "button",
             {
-                class: "btn" + (myFollowing.has(uid) ? " o" : "")
+                class: "btn" +
+                    (myFollowing.has(uid) ? " o" : "")
             },
-            myFollowing.has(uid) ? "Following" : "Follow"
+            myFollowing.has(uid)
+                ? "Following"
+                : "Follow"
         );
 
         fb.onclick = () => toggleFollow(p, fb, "btn");
@@ -311,7 +356,10 @@ async function profileView(uid, back) {
 
         body.append(row);
 
-        const common = myFr.filter(x => theirFr.includes(x));
+        // MUTUAL FRIENDS
+        const common = myFr.filter(
+            x => theirFr.includes(x)
+        );
 
         profs(common).then(cp => {
             body.insertBefore(
@@ -319,7 +367,8 @@ async function profileView(uid, back) {
                     "div",
                     { class: "pinfo ago" },
                     cp.length
-                        ? "Mutual friends: " + cp.map(x => x.username).join(", ")
+                        ? "Mutual friends: " +
+                            cp.map(x => x.username).join(", ")
                         : "No mutual friends"
                 ),
                 row
@@ -327,18 +376,25 @@ async function profileView(uid, back) {
         });
     }
 
+    // POSTS AND TABS
     const cont = h("div", {});
     const tabEls = [];
 
     const draw = () => {
         tabEls.forEach(([k, e]) => {
-            e.className = "pt" + (ptab === k ? " on" : "");
+            e.className =
+                "pt" + (ptab === k ? " on" : "");
         });
 
         cont.replaceChildren();
 
-        const media = posts.filter(x => x.media_url);
-        const txt = posts.filter(x => !x.media_url);
+        const media = posts.filter(
+            x => x.media_url
+        );
+
+        const txt = posts.filter(
+            x => !x.media_url
+        );
 
         if (ptab === "grid") {
             cont.append(
@@ -354,46 +410,66 @@ async function profileView(uid, back) {
                             })
                         )
                     )
-                    : h("div", { class: "empty" }, "No posts yet")
+                    : h(
+                        "div",
+                        { class: "empty" },
+                        "No posts yet"
+                    )
             );
         } else {
             cont.append(
                 ...(txt.length
                     ? txt.map(x => card(x, [], []))
-                    : [h("div", { class: "empty" }, "No threads yet")])
+                    : [
+                        h(
+                            "div",
+                            { class: "empty" },
+                            "No threads yet"
+                        )
+                    ])
             );
         }
     };
 
+    // PROFILE TABS
     const pt = h(
         "div",
         { class: "ptabs" },
 
-        ...[["grid", "grid"], ["txt", "text"]].map(([k, i]) => {
-            const e = h(
-                "div",
-                {
-                    class: "pt",
-                    onclick: () => {
-                        ptab = k;
-                        draw();
-                    }
-                },
-                ic(i, 22)
-            );
+        ...[["grid", "grid"], ["txt", "text"]].map(
+            ([k, i]) => {
+                const e = h(
+                    "div",
+                    {
+                        class: "pt",
+                        onclick: () => {
+                            ptab = k;
+                            draw();
+                        }
+                    },
+                    ic(i, 22)
+                );
 
-            tabEls.push([k, e]);
-            return e;
-        })
+                tabEls.push([k, e]);
+                return e;
+            }
+        )
     );
 
     body.append(pt, cont);
+
     draw();
 
+    // DISPLAY PROFILE
     show(
         own
-            ? tbar("@"+p.username, ib("plus", compose), ib("menu", settingsView))
+            ? tbar(
+                "@"+p.username,
+                ib("plus", compose),
+                ib("menu", settingsView)
+            )
             : btop("@"+p.username, back),
         body
     );
-}
+        }
+                         
