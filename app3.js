@@ -2,7 +2,7 @@
 function upFliq(){pick(async f=>{const cap=prompt("Caption (optional)")||"";try{toast("Uploading video… keep this screen open");const url=await upload(f);const {error}=await sb.from("fliqs").insert({owner:me.id,video_url:url,caption:cap});if(error)throw error;fliqView()}catch(e){toast(e.message)}},"video/*")}
 async function fliqView(){
  const box=h("div",{class:"reels"},skel(1));
- show(top("FLIQ",ib("plus",upFliq)),box);
+ show(tbar("FLIQ",ib("plus",upFliq)),box);
  const {data}=await sb.from("fliqs").select("*,profiles(id,username,avatar_url,verified)").order("created_at",{ascending:false}).limit(20);
  box.replaceChildren();
  if(!data||!data.length){box.append(h("div",{class:"empty"},"No FLIQs yet. Tap + to upload the first video."));return}
@@ -23,7 +23,7 @@ function reel(f,lk){
 /* CHATS */
 async function chatsView(){
  const l=h("div",{class:"pad"},skel(4));
- show(top("Messages"),l);
+ show(tbar("Messages"),l);
  const fr=await profs(await friendsOf(me.id));
  const {data:st}=await sb.from("streaks").select("*");
  l.replaceChildren();
