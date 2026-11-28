@@ -15,7 +15,7 @@ async function loadProf(){
 
 function recoverView(){
  const p=h("input",{type:"password",placeholder:"New password (6+ characters)"});
- app.replaceChildren(top("New password"),h("div",{class:"pad"},p,h("button",{class:"btn",onclick:async()=>{const {error}=await sb.auth.updateUser({password:p.value});if(error)return toast(error.message);location.href=location.pathname}},"Save password")));
+ app.replaceChildren(tbar("New password"),h("div",{class:"pad"},p,h("button",{class:"btn",onclick:async()=>{const {error}=await sb.auth.updateUser({password:p.value});if(error)return toast(error.message);location.href=location.pathname}},"Save password")));
 }
 function authView(msg=""){
  leave();
