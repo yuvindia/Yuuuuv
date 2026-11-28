@@ -24,12 +24,19 @@ function reel(f,lk){
 async function chatsView(){
  const l=h("div",{class:"pad"},skel(4));
  show(tbar("Messages"),l);
- const fr=await profs(await friendsOf(me.id));
- const {data:st}=await sb.from("streaks").select("*");
+ const r=await Promise.all([sb.from("messages").select("sender,receiver,body,kind,created_at,expires_at").or(`sender.eq.${me.id},receiver.eq.${me.id}`).order("created_at",{ascending:false}).limit(150),friendsOf(me.id),sb.from("streaks").select("*")]);
+ const last={},order=[];
+ (r[0].data||[]).forEach(m=>{if(m.expires_at&&new Date(m.expires_at)<new Date())return;const o=m.sender===me.id?m.receiver:m.sender;if(!last[o]){last[o]=m;order.push(o)}});
+ r[1].forEach(f=>{if(!order.includes(f))order.push(f)});
+ const ps=await profs(order);
  l.replaceChildren();
- if(!fr.length)l.append(h("div",{class:"empty"},"Chats open when you and someone follow each other. Find people in Search."));
- fr.forEach(p=>{const [a,b]=[me.id,p.id].sort();const s=(st||[]).find(x=>x.a===a&&x.b===b);
-  l.append(h("div",{class:"row",onclick:()=>chatView(p)},av(p),h("div",{class:"grow"},nameEl(p),h("small",{},"Tap to chat")),s&&s.count>0?h("b",{},"🔥 "+s.count):null))});
+ if(!ps.length){l.append(h("div",{class:"empty"},"No messages yet. Open someone's profile and tap Message."));return}
+ order.forEach(id=>{
+  const p=ps.find(x=>x.id===id);if(!p)return;
+  const m=last[id],pair=[me.id,id].sort(),s=(r[2].data||[]).find(x=>x.a===pair[0]&&x.b===pair[1]);
+  const pv=m?(m.kind==="snap"?"📸 Snap":m.body):"Say hi 👋";
+  l.append(h("div",{class:"row",onclick:()=>chatView(p)},av(p),h("div",{class:"grow"},nameEl(p),h("small",{},(m&&m.sender===me.id?"You: ":"")+pv)),s&&s.count>0?h("b",{},"🔥 "+s.count):null));
+ });
 }
 function sendSnap(p){pick(async f=>{try{toast("Sending snap…");const url=await upload(f);const {error}=await sb.from("messages").insert({sender:me.id,receiver:p.id,kind:"snap",media_url:url,body:"snap",expires_at:new Date(Date.now()+864e5).toISOString()});if(error)throw error;toast("Snap sent")}catch(e){toast(e.message)}},"image/*",true)}
 function chatTheme(){
