@@ -10,7 +10,7 @@ function personRow(p,back){
 }
 function searchView(){
  const q=h("input",{placeholder:"Search people",class:"sq"}),res=h("div",{});
- show(top("Search"),h("div",{class:"pad"},q,res));
+ show(tbar("Search"),h("div",{class:"pad"},q,res));
  const run=async()=>{
   const s=q.value.trim().toLowerCase().replace(/[^a-z0-9_]/g,"");
   let qr=sb.from("profiles").select("id,username,bio,avatar_url,verified").neq("id",me.id).limit(20);
@@ -26,7 +26,7 @@ let ptab="grid";
 async function profileView(uid,back){
  const own=uid===me.id;
  const bk=back||(()=>{tab="profile";main()});
- show(own?top("@"+prof.username,ib("plus",compose),ib("menu",settingsView)):btop("Profile",back),h("div",{class:"scr"},skel(2)));
+ show(own?tbar("@"+prof.username,ib("plus",compose),ib("menu",settingsView)):btop("Profile",back),h("div",{class:"scr"},skel(2)));
  const {data:p}=await sb.from("profiles").select("*").eq("id",uid).single();
  if(!p)return show(btop("Profile",back),h("div",{class:"empty"},"Profile not found"));
  const cnt=async(c,v)=>{const {count}=await sb.from("follows").select("*",{count:"exact",head:true}).eq(c,v);return count||0};
@@ -58,5 +58,5 @@ async function profileView(uid,back){
  };
  const pt=h("div",{class:"ptabs"},...[["grid","grid"],["txt","text"]].map(([k,i])=>{const e=h("div",{class:"pt",onclick:()=>{ptab=k;draw()}},ic(i,22));tabEls.push([k,e]);return e}));
  body.append(pt,cont);draw();
- show(own?top("@"+p.username,ib("plus",compose),ib("menu",settingsView)):btop("@"+p.username,back),body);
+ show(own?tbar("@"+p.username,ib("plus",compose),ib("menu",settingsView)):btop("@"+p.username,back),body);
 }
