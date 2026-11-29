@@ -1,44 +1,45 @@
-sb.auth.onAuthStateChange((e,s)=>{
- if(e==="PASSWORD_RECOVERY"){recovering=true;return recoverView()}
- if(recovering)return;
- if(!s){me=null;return authView()}
- if(me&&me.id===s.user.id)return;
- me=s.user;
- setTimeout(async()=>{try{await loadProf();await loadFollowing();main()}catch(err){authView("Could not load: "+(err.message||err))}},0);
-});
-async function loadProf(){
- let {data,error}=await sb.from("profiles").select("*").eq("id",me.id).maybeSingle();
- if(error)throw error;
- if(!data){const name=localStorage.getItem("pending")||("user"+Math.random().toString(36).slice(2,7));const r=await sb.from("profiles").insert({id:me.id,username:name}).select().single();if(r.error)throw r.error;data=r.data}
- prof=data;
+/* CHATS */
+const pvText=m=>m.kind==="snap"?(m.seen_at?"Opened":"📷 Snap"):m.kind==="image"?"📷 Photo":m.kind==="video"?"🎬 Video":m.kind==="post"?"Sent a post":m.kind==="spark"?"Sent a Spark":(m.body||"");
+function newChat(){peoplePicker("New message","Chat",async p=>{document.querySelectorAll(".bk").forEach(e=>e.remove());chatView(p)})}
+async function chatsView(){
+ const l=h("div",{class:"pad"},skel(4)),q=h("input",{placeholder:"Search",class:"sq"});
+ const sc=h("div",{class:"scr"},h("div",{class:"sqw"},q),l);
+ show(btop("Messages",()=>{tab="home";main()},ib("plus",newChat)),sc);
+ let rows=[];
+ const draw=()=>{
+  const s=q.value.trim().toLowerCase();
+  const list=rows.filter(r=>!s||r.p.username.toLowerCase().includes(s));
+  l.replaceChildren(...list.map(r=>h("div",{class:"row",onclick:()=>chatView(r.p)},av(r.p),
+   h("div",{class:"grow"},h("span",{class:r.un?"unr":""},nameEl(r.p)),h("small",{class:r.un?"unr":""},(r.m&&r.m.sender===me.id?"You: ":"")+(r.m?pvText(r.m):"Say hi 👋")+(r.m?" · "+ago(r.m.created_at):""))),
+   r.st>0?h("b",{},"🔥"+r.st):null,r.un?h("span",{class:"ud2"}):null)));
+  if(!list.length)l.append(h("div",{class:"empty"},rows.length?"No chats found":"No messages yet. Open someone's profile and tap Message."));
+ };
+ const load=async()=>{
+  const r=await Promise.all([sb.from("messages").select("sender,receiver,body,kind,created_at,expires_at,seen_at").or(`sender.eq.${me.id},receiver.eq.${me.id}`).order("created_at",{ascending:false}).limit(200),friendsOf(me.id),sb.from("streaks").select("*")]);
+  const last={},un={},order=[];
+  (r[0].data||[]).forEach(m=>{
+   if(m.expires_at&&new Date(m.expires_at)<new Date())return;
+   const o=m.sender===me.id?m.receiver:m.sender;
+   if(!last[o]){last[o]=m;order.push(o)}
+   if(m.receiver===me.id&&!m.seen_at)un[o]=true;
+  });
+  r[1].forEach(f=>{if(!order.includes(f))order.push(f)});
+  const ps=(await profs(order)).filter(p=>!myBlocks.has(p.id));
+  rows=order.map(id=>{const p=ps.find(x=>x.id===id);if(!p)return null;const pr=[me.id,id].sort(),s=(r[2].data||[]).find(x=>x.a===pr[0]&&x.b===pr[1]);return{p,m:last[id],un:!!un[id],st:s?s.count:0}}).filter(Boolean);
+  draw();
+ };
+ q.oninput=draw;load();pull(sc,load);
 }
-
-function recoverView(){
- const p=h("input",{type:"password",placeholder:"New password (6+ characters)"});
- app.replaceChildren(tbar("New password"),h("div",{class:"pad"},p,h("button",{class:"btn",onclick:async()=>{const {error}=await sb.auth.updateUser({password:p.value});if(error)return toast(error.message);location.href=location.pathname}},"Save password")));
+function chatTheme(){
+ const dots=h("div",{class:"dots"});
+ const draw=()=>{const cur=localStorage.getItem("chatc")||"mono";dots.replaceChildren(...CHC.map(c=>h("div",{class:"dot"+(cur===c?" on":""),style:"background:"+CHV[c],onclick:()=>{localStorage.setItem("chatc",c);applyTheme();draw()}})))};draw();
+ sheet(h("b",{},"Chat theme"),h("small",{class:"ago"},"Choose your message colour"),dots,h("div",{class:"mr me"},h("div",{class:"m me f l"},"This is how your messages look")));
 }
-function authView(msg=""){
- leave();
- const u=h("input",{placeholder:"Username (new accounts)"}),e=h("input",{type:"email",placeholder:"Email"}),p=h("input",{type:"password",placeholder:"Password (6+ characters)"});
- app.replaceChildren(h("div",{class:"pad auth"},h("div",{class:"biglogo"},"yuuuuv"),h("div",{class:"tag"},"Chat, stories and reels with your friends"),u,e,p,h("div",{class:"err"},msg),
-  h("button",{class:"btn",onclick:async()=>{const {error}=await sb.auth.signInWithPassword({email:e.value.trim(),password:p.value});if(error)authView(error.message)}},"Log in"),
-  h("button",{class:"btn o",onclick:async()=>{
-   const name=u.value.trim().toLowerCase().replace(/[^a-z0-9_]/g,"");
-   if(name.length<3)return authView("Username needs 3+ letters/numbers");
-   const {data:t}=await sb.from("profiles").select("id").eq("username",name);
-   if(t&&t.length)return authView("Username taken");
-   localStorage.setItem("pending",name);
-   const {data,error}=await sb.auth.signUp({email:e.value.trim(),password:p.value});
-   if(error)return authView(error.message);
-   if(!data.session)authView("Check your email to confirm, then log in.");
-  }},"Create account"),
-  h("button",{class:"link",onclick:async()=>{if(!e.value.trim())return authView("Type your email first");const {error}=await sb.auth.resetPasswordForEmail(e.value.trim(),{redirectTo:location.origin+location.pathname});authView(error?error.message:"Reset link sent. Check your email.")}},"Forgot password?")));
+function openSnap(m,done){
+ const o=h("div",{id:"ov"},h("img",{src:m.media_url}),h("div",{class:"ovt"},"View once"));
+ const close=()=>{o.remove();done()};
+ o.onclick=close;document.body.append(o);
+ m.seen_at=new Date().toISOString();
+ sb.from("messages").update({seen_at:m.seen_at}).eq("id",m.id);
+ setTimeout(()=>o.isConnected&&close(),10000);
 }
-
-function main(){
- leave();
- const tabs=[["home","home"],["fliq","fliq"],["chats","chat"],["search","search"],["profile","user"]];
- app.replaceChildren(h("div",{id:"v"}),h("nav",{},...tabs.map(([k,i])=>h("button",{class:tab===k?"on":"",onclick:()=>{tab=k;main()}},ic(i,26)))));
- ({home:homeView,fliq:fliqView,chats:chatsView,search:searchView,profile:()=>profileView(me.id)})[tab]();
-}
-const show=(...n)=>$("#v").replaceChildren(...n);
