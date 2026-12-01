@@ -16,8 +16,10 @@ function drawExplore(ex,items){
  ex.append(h("div",{class:"xg"},...l.map(it=>it.k==="p"?h("div",{class:"tile",onclick:()=>viewPost(it.d)},h("img",{src:it.d.media_url,loading:"lazy",decoding:"async"})):vtile(it.d))));
 }
 async function loadExplore(ex){
- const r=await Promise.all([sb.from("posts").select(SQ).not("media_url","is",null).order("created_at",{ascending:false}).limit(30),sb.from("fliqs").select(SQ).order("created_at",{ascending:false}).limit(20)]);
- const items=[...(r[0].data||[]).map(x=>({k:"p",d:x,t:x.created_at})),...(r[1].data||[]).map(x=>({k:"v",d:x,t:x.created_at}))].sort((a,b)=>new Date(b.t)-new Date(a.t));
+ const r=await Promise.all([sb.from("posts").select("*").not("media_url","is",null).order("created_at",{ascending:false}).limit(30),sb.from("fliqs").select("*").order("created_at",{ascending:false}).limit(20)]);
+ if(r[0].error)toast("Posts: "+r[0].error.message);
+ const a=await withProf(r[0].data),b=await withProf(r[1].data);
+ const items=[...a.map(x=>({k:"p",d:x,t:x.created_at})),...b.map(x=>({k:"v",d:x,t:x.created_at}))].sort((x,y)=>new Date(y.t)-new Date(x.t));
  ls.set("explore",items);
  if(document.body.contains(ex))drawExplore(ex,items);
 }
