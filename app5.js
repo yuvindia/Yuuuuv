@@ -27,19 +27,26 @@ function openCamera(o){
  const root=h("div",{id:"cam"},v,h("div",{class:"camtop"},h("button",{class:"ib",onclick:close},ic("close")),h("span",{},o.title||""),h("button",{class:"ib",onclick:flip},ic("flip"))),hint,
   h("div",{class:"cambar"},h("button",{class:"ib",onclick:()=>pick(f=>preview(f),o.mode==="video"?"video/*":"image/*")},ic("image",30)),shut,h("span",{style:"width:44px"})));
  document.body.append(root);
- async function start(){stop();try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face},audio:o.mode==="video"});v.srcObject=stream}catch(e){hint.textContent="Camera not available. Use the gallery button."}}
+ function nativeCam(){const i=h("input",{type:"file",accept:o.mode==="video"?"video/*":"image/*",capture:face});i.onchange=()=>i.files[0]&&preview(i.files[0]);i.click()}
+ async function start(){
+  stop();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){hint.textContent="Tap the button to open your phone camera";return}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face},audio:o.mode==="video"});v.srcObject=stream;v.play().catch(()=>{})}
+  catch(e){try{stream=await navigator.mediaDevices.getUserMedia({video:true});v.srcObject=stream;v.play().catch(()=>{})}catch(e2){stream=null;hint.textContent="Live camera blocked. Tap the button to use your phone camera"}}
+ }
  function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
  function close(){stop();clearInterval(timer);root.remove()}
- function flip(){face=face==="user"?"environment":"user";start()}
- shut.onclick=()=>{if(o.mode==="video")toggleRec();else snap()};
- function snap(){if(!stream)return toast("Camera not ready");const c=document.createElement("canvas");c.width=v.videoWidth||720;c.height=v.videoHeight||1280;c.getContext("2d").drawImage(v,0,0,c.width,c.height);c.toBlob(b=>{if(b)preview(new File([b],"cam.jpg",{type:"image/jpeg"}))},"image/jpeg",.9)}
+ function flip(){face=face==="user"?"environment":"user";if(stream)start()}
+ shut.onclick=()=>{if(!stream)return nativeCam();if(o.mode==="video")toggleRec();else snap()};
+ function snap(){const c=document.createElement("canvas");c.width=v.videoWidth||720;c.height=v.videoHeight||1280;c.getContext("2d").drawImage(v,0,0,c.width,c.height);c.toBlob(b=>{if(b)preview(new File([b],"cam.jpg",{type:"image/jpeg"}))},"image/jpeg",.9)}
  function toggleRec(){
   if(rec&&rec.state==="recording"){rec.stop();return}
-  if(!stream||!window.MediaRecorder)return toast("Recording is not supported here");
-  chunks=[];const mt="video/webm;codecs=vp8,opus";
-  rec=new MediaRecorder(stream,MediaRecorder.isTypeSupported(mt)?{mimeType:mt}:undefined);
+  if(!window.MediaRecorder)return nativeCam();
+  chunks=[];
+  const mt=["video/webm;codecs=vp8,opus","video/webm","video/mp4"].find(t=>MediaRecorder.isTypeSupported(t));
+  rec=new MediaRecorder(stream,mt?{mimeType:mt}:undefined);
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  rec.onstop=()=>{clearInterval(timer);shut.classList.remove("rec");preview(new File([new Blob(chunks,{type:"video/webm"})],"cam.webm",{type:"video/webm"}))};
+  rec.onstop=()=>{clearInterval(timer);shut.classList.remove("rec");const ty=(rec.mimeType||"video/webm").split(";")[0];preview(new File([new Blob(chunks,{type:ty})],"cam."+(ty.includes("mp4")?"mp4":"webm"),{type:ty}))};
   rec.start();shut.classList.add("rec");t0=Date.now();
   timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);hint.textContent="Recording "+s+"s (tap to stop)";if(s>=60)rec.stop()},500);
  }
