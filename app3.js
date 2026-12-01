@@ -19,10 +19,11 @@ function renderFeed(box,d){
  ps.forEach(p=>box.append(card(p,d.lk,d.cm)));
 }
 async function loadFeed(box){
- let q=sb.from("posts").select("*,profiles(id,username,avatar_url,verified)").order("created_at",{ascending:false}).limit(30);
+ let q=sb.from("posts").select("*").order("created_at",{ascending:false}).limit(30);
  if(homeTab==="fol")q=q.in("owner",[...myFollowing,me.id]);
- const {data:ps}=await q;
- if(!ps)return;
+ const {data:ps,error}=await q;
+ if(error){if(!ls.get("feed_"+homeTab))box.replaceChildren(h("div",{class:"empty"},"Could not load posts: "+error.message));return}
+ await withProf(ps);
  const pid=ps.map(p=>p.id);
  let lk=[],cm=[];
  if(pid.length){
@@ -31,7 +32,7 @@ async function loadFeed(box){
  }
  const d={ps,lk,cm};ls.set("feed_"+homeTab,d);
  if(document.body.contains(box))renderFeed(box,d);
-}
+} 
 function viewStories(arr,i=0){
  const g=arr[i],pr=g.profiles||{username:"user"};
  let t=null;
