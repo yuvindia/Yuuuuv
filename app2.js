@@ -77,3 +77,10 @@ async function sendMsg(to,extra){
  const row=Object.assign({sender:me.id,receiver:to,expires_at:k?new Date(Date.now()+k).toISOString():null},extra);
  const {error}=await sb.from("messages").insert(row);if(error)throw error;
 }
+async function withProf(rows){
+ rows=rows||[];
+ const ps=await profs([...new Set(rows.map(r=>r.owner))]),m={};
+ ps.forEach(p=>{m[p.id]=p});
+ rows.forEach(r=>{r.profiles=m[r.owner]||{username:"user"}});
+ return rows;
+}
