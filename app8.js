@@ -1,98 +1,19 @@
-/* SEARCH / EXPLORE + PROFILE */
-function vtile(f){
- const v=h("video",{src:f.video_url+"#t=0.5",preload:"metadata",playsinline:""});v.muted=true;
- return h("div",{class:"tile vid",onclick:()=>viewVideo(f)},v,h("span",{class:"pl"},ic("fliq",18)));
-}
-function viewVideo(f){
- const pr=f.profiles||{username:"user"};
- const v=h("video",{src:f.video_url,controls:"",autoplay:"",playsinline:"",loop:""});
- const o=h("div",{id:"ov"},v,h("div",{class:"ovt"},h("b",{},"@"+pr.username),h("span",{class:"ago"},f.caption?" · "+f.caption:"")),h("button",{class:"ovx",onclick:()=>{v.pause();o.remove()}},ic("close")));
- document.body.append(o);
-}
-function drawExplore(ex,items){
- ex.replaceChildren();
- const l=items.filter(it=>!myBlocks.has(it.d.owner));
- if(!l.length){ex.append(h("div",{class:"empty"},"Nothing to explore yet. Be the first to post!"));return}
- ex.append(h("div",{class:"xg"},...l.map(it=>it.k==="p"?h("div",{class:"tile",onclick:()=>viewPost(it.d)},h("img",{src:it.d.media_url,loading:"lazy",decoding:"async"})):vtile(it.d))));
-}
-async function loadExplore(ex){
- const r=await Promise.all([sb.from("posts").select("*").not("media_url","is",null).order("created_at",{ascending:false}).limit(30),sb.from("fliqs").select("*").order("created_at",{ascending:false}).limit(20)]);
- if(r[0].error)toast("Posts: "+r[0].error.message);
- const a=await withProf(r[0].data),b=await withProf(r[1].data);
- const items=[...a.map(x=>({k:"p",d:x,t:x.created_at})),...b.map(x=>({k:"v",d:x,t:x.created_at}))].sort((x,y)=>new Date(y.t)-new Date(x.t));
- ls.set("explore",items);
- if(document.body.contains(ex))drawExplore(ex,items);
-}
-function searchView(){
- const q=h("input",{placeholder:"Search accounts",class:"sq"}),res=h("div",{class:"pad"}),ex=h("div",{});
- const sc=h("div",{class:"scr"},h("div",{class:"sqw"},q),res,ex);
- show(tbar("Search"),sc);
- const c=ls.get("explore");
- if(c)drawExplore(ex,c);else ex.append(skel(2));
- loadExplore(ex);pull(sc,()=>loadExplore(ex));
- q.oninput=async()=>{
-  const s=q.value.trim().toLowerCase().replace(/[^a-z0-9_]/g,"");
-  if(!s){res.replaceChildren();ex.style.display="";return}
-  ex.style.display="none";
-  const {data}=await sb.from("profiles").select("id,username,bio,avatar_url,verified").neq("id",me.id).ilike("username","%"+s+"%").order("verified",{ascending:false}).limit(20);
-  const l=(data||[]).filter(p=>!myBlocks.has(p.id));
-  res.replaceChildren(...l.map(p=>personRow(p,main)));
-  if(!l.length)res.append(h("div",{class:"empty"},"No accounts found"));
- };
-}
-async function toggleFollow(p,btn,cls){
- if(myFollowing.has(p.id)){await sb.from("follows").delete().eq("follower",me.id).eq("following",p.id);myFollowing.delete(p.id)}
- else{const {error}=await sb.from("follows").insert({follower:me.id,following:p.id});if(!error)myFollowing.add(p.id)}
- ls.set("fol_"+me.id,[...myFollowing]);
- btn.textContent=myFollowing.has(p.id)?"Following":"Follow";btn.className=cls+(myFollowing.has(p.id)?" o":"");
-}
-function personRow(p,back){
- const btn=h("button",{class:"sm"+(myFollowing.has(p.id)?" o":"")},myFollowing.has(p.id)?"Following":"Follow");btn.onclick=()=>toggleFollow(p,btn,"sm");
- return h("div",{class:"row"},av(p),h("div",{class:"grow",onclick:()=>profileView(p.id,back)},nameEl(p),p.bio?h("small",{},p.bio):null),p.id===me.id?null:btn);
-}
-async function toggleBlock(p){
- if(myBlocks.has(p.id)){await sb.from("blocks").delete().eq("blocker",me.id).eq("blocked",p.id);myBlocks.delete(p.id);toast("Unblocked")}
- else{if(!confirm("Block @"+p.username+"?"))return;const {error}=await sb.from("blocks").insert({blocker:me.id,blocked:p.id});if(error)return toast(error.message);myBlocks.add(p.id);toast("Blocked")}
-}
-let ptab="grid";
-async function profileView(uid,back){
- const own=uid===me.id;
- show(own?tbar("@"+prof.username,ib("plus",createMenu),ib("menu",settingsView)):btop("Profile",back),h("div",{class:"scr"},skel(2)));
- const {data:p}=await sb.from("profiles").select("*").eq("id",uid).single();
- if(!p)return show(btop("Profile",back),h("div",{class:"empty"},"Profile not found"));
- const cnt=async(c,v)=>{const {count}=await sb.from("follows").select("*",{count:"exact",head:true}).eq(c,v);return count||0};
- const r=await Promise.all([cnt("follower",uid),cnt("following",uid),sb.from("posts").select("*").eq("owner",uid).order("created_at",{ascending:false}),followingOf(uid),friendsOf(uid),friendsOf(me.id),sb.from("fliqs").select("*").eq("owner",uid).order("created_at",{ascending:false})]);
- const fg=r[0],fw=r[1],posts=r[2].data||[],fl=r[3],theirFr=r[4],myFr=r[5],fq=r[6].data||[];
- posts.forEach(x=>{x.profiles=p});fq.forEach(x=>{x.profiles=p});
- const toProfile=()=>profileView(uid,back);
- const demo=p.demo_followers!=null;
- const stat=(n,l,fn)=>h("div",{class:"st",onclick:fn},h("b",{},n),h("small",{},l));
- const stats=h("div",{class:"pst"},stat(String(posts.length+fq.length),"posts"),stat(demo?fmt(p.demo_followers):String(fw),demo?"followers (demo)":"followers",()=>own?followersOf(uid).then(l=>listView("Followers",l,toProfile)):toast("Followers list is private")),stat(String(fg),"following",()=>listView("Following",fl,toProfile)));
- const body=h("div",{class:"scr"},h("div",{class:"ptop"},av(p,"xl"),stats),h("div",{class:"pinfo"},nameEl(p),p.bio?h("div",{class:"pbio"},rich(p.bio)):null));
- const link=location.origin+location.pathname+"#user="+uid;
- if(own){
-  body.append(h("div",{class:"pbtns"},h("button",{class:"btn o",onclick:editProfile},"Edit profile"),h("button",{class:"btn o",onclick:()=>copyText(link)},"Share profile")));
- }else{
-  const fb=h("button",{class:"btn"+(myFollowing.has(uid)?" o":"")},myFollowing.has(uid)?"Following":"Follow");fb.onclick=()=>toggleFollow(p,fb,"btn");
-  const row=h("div",{class:"pbtns"},fb,h("button",{class:"btn o",onclick:()=>chatView(p)},"Message"),h("button",{class:"btn o sq1",onclick:()=>{const bk=sheet(h("div",{class:"sr",onclick:()=>{bk.remove();toggleBlock(p)}},ic("shield",20),h("div",{class:"grow",style:"margin-left:12px"},myBlocks.has(uid)?"Unblock":"Block")),h("div",{class:"sr",onclick:()=>{bk.remove();copyText(link)}},ic("copy",20),h("div",{class:"grow",style:"margin-left:12px"},"Copy profile link")))}},ic("more",20)));
-  body.append(row);
-  const common=myFr.filter(x=>theirFr.includes(x));
-  profs(common).then(cp=>body.insertBefore(h("div",{class:"pinfo ago"},cp.length?"Mutual friends: "+cp.map(x=>x.username).join(", "):"No mutual friends"),row));
- }
- const cont=h("div",{}),tabEls=[];
- const draw=()=>{
-  tabEls.forEach(([k,e])=>{e.className="pt"+(ptab===k?" on":"")});
-  cont.replaceChildren();
-  const media=posts.filter(x=>x.media_url);
-  if(ptab==="grid")cont.append(media.length?h("div",{class:"grid"},...media.map(x=>h("img",{src:x.media_url,loading:"lazy",onclick:()=>viewPost(x)}))):h("div",{class:"empty"},"No posts yet"));
-  else if(ptab==="fq")cont.append(fq.length?h("div",{class:"xg"},...fq.map(x=>vtile(x))):h("div",{class:"empty"},"No FLIQs yet"));
-  else{
-   cont.append(skel(1));
-   sb.from("sparks").select(SQ).eq("owner",uid).is("parent_id",null).order("created_at",{ascending:false}).limit(30).then(async rs=>{const els=await sparkEls(rs.data||[]);if(ptab!=="txt")return;cont.replaceChildren(...(els.length?els:[h("div",{class:"empty"},"No Sparks yet")]))});
-  }
- };
- const pt=h("div",{class:"ptabs"},...[["grid","grid"],["fq","fliq"],["txt","bolt"]].map(([k,i])=>{const e=h("div",{class:"pt",onclick:()=>{ptab=k;draw()}},ic(i,22));tabEls.push([k,e]);return e}));
- body.append(pt,cont);draw();
- show(own?tbar("@"+p.username,ib("plus",createMenu),ib("menu",settingsView)):btop("@"+p.username,back),body);
- pull(body,()=>profileView(uid,back));
-}
+/* CHATS */
+async function inboxV(){page("Messages",async b=>{b.append(h("div",{class:"empty"},"Loading…"));const {data}=await sb.from("messages").select("sender,receiver,body,kind,created_at,seen_at").or(`sender.eq.${me.id},receiver.eq.${me.id}`).order("created_at",{ascending:false}).limit(200);
+ const last={},un={},order=[];(data||[]).forEach(m=>{const o=m.sender===me.id?m.receiver:m.sender;if(!last[o]){last[o]=m;order.push(o)}if(m.receiver===me.id&&!m.seen_at)un[o]=1});
+ const ps=(await pf(order)).filter(p=>!blk.has(p.id)),pv=m=>({snap:"📷 Snap",image:"📷 Photo",video:"🎬 Video",post:"Sent a post",spark:"Sent a Spark"}[m.kind]||m.body||"");
+ b.replaceChildren(...order.map(id=>ps.find(p=>p.id===id)).filter(Boolean).map(p=>h("div",{class:"row",onclick:()=>chat(p)},av(p),h("div",{class:"g"},h("div",{style:un[p.id]?"font-weight:800":""},nm(p)),h("small",{},(last[p.id].sender===me.id?"You: ":"")+pv(last[p.id])+" · "+ago(last[p.id].created_at))),un[p.id]?h("span",{style:"width:9px;height:9px;border-radius:50%;background:var(--a)"}):null)));
+ if(!order.length)b.append(h("div",{class:"empty"},"No messages yet. Open a profile and tap Message."))},()=>go_("home"),btn("✏️",()=>friends("New message",p=>{chat(p)})))}
+function chat(p){document.querySelectorAll(".bk").forEach(x=>x.remove());const box=h("div",{class:"msgs"}),inp=h("input",{placeholder:"Message…"});
+ const ld=async()=>{const {data}=await sb.from("messages").select("*").or(`and(sender.eq.${me.id},receiver.eq.${p.id}),and(sender.eq.${p.id},receiver.eq.${me.id})`).order("created_at").limit(300);const ms=data||[];
+  box.replaceChildren(...ms.map(m=>{const mine=m.sender===me.id;let c;const md=["image","video","post","spark"].includes(m.kind);
+   if(m.kind==="snap")c=mine?"📷 Snap "+(m.seen_at?"opened":"sent"):m.seen_at?"📷 Opened":h("b",{onclick:()=>{const o=h("div",{id:"ov",onclick:()=>{o.remove();ld()}},h("img",{src:m.media_url}));document.body.append(o);sb.from("messages").update({seen_at:new Date().toISOString()}).eq("id",m.id).then(()=>{})}},"📷 Tap to view (once)");
+   else if(m.kind==="image")c=h("img",{class:"mi",src:m.media_url});else if(m.kind==="video")c=h("video",{class:"mi",src:m.media_url,controls:"",playsinline:""});
+   else if(m.kind==="post"||m.kind==="spark"){c=h("div",{class:"pc"},h("div",{class:"mu"},"Loading…"));sb.from(m.kind==="post"?"posts":"sparks").select("*").eq("id",m.post_id).maybeSingle().then(async({data:x})=>{if(!x)return c.replaceChildren(h("div",{class:"mu"},"Unavailable"));await wp([x]);c.replaceChildren(h("div",{},nm(x.profiles)),x.media_url?h("img",{src:x.media_url}):null,h("div",{},(x.caption||x.body||"").slice(0,120)));c.onclick=()=>viewPost(x)})}
+   else c=m.body;const b2=h("div",{class:"m"+(md?" md":"")},c);if(mine&&!md&&m.kind!=="snap")b2.onclick=()=>{if(confirm("Unsend this message?"))sb.from("messages").delete().eq("id",m.id).then(ld)};
+   return h("div",{class:"mr"+(mine?" me":"")},b2)}));
+  const lm=[...ms].reverse().find(m=>m.sender===me.id);if(lm&&lm.seen_at&&lm.kind!=="snap")box.append(h("small",{style:"align-self:flex-end"},"Seen"));box.scrollTop=box.scrollHeight;
+  if(ms.some(m=>m.receiver===me.id&&!m.seen_at&&m.kind!=="snap"))sb.from("messages").update({seen_at:new Date().toISOString()}).eq("receiver",me.id).eq("sender",p.id).is("seen_at",null).or("kind.is.null,kind.neq.snap").then(()=>{})};
+ const go=async()=>{const x=inp.value.trim();if(!x)return;inp.value="";try{await send(p.id,{body:x});ld()}catch(e){T(e.message)}};inp.onkeydown=e=>e.key==="Enter"&&go();
+ const media=async(k,cap)=>{const f=await pick(k==="video"?"image/*,video/*":"image/*",cap);if(!f)return;T("Sending…");try{const u=await up(f);await send(p.id,{kind:cap?"snap":f.type.startsWith("video")?"video":"image",media_url:u,body:cap?"snap":"media"});ld()}catch(e){T(e.message)}};
+ page(p.username,b=>{b.className="msgs-wrap";b.style.cssText="display:flex;flex-direction:column;overflow:hidden";b.append(box,h("div",{id:"cb"},btn("📷",()=>media("image",1)),inp,btn("🖼",()=>media("video")),h("button",{class:"sm",onclick:go},"Send")))},()=>inboxV());ld();tm=setInterval(ld,4000)}
