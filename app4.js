@@ -1,75 +1,14 @@
-/* SPARKS */
-let sparkTab=ls.get("stab","for");
-const SQ="*,profiles(id,username,avatar_url,verified)";
-function sparkView(){
- const box=h("div",{id:"sf"},skel(3));
- const tabs=h("div",{class:"tabs"},...[["for","For you"],["fol","Following"]].map(([k,t])=>h("div",{class:"tb"+(sparkTab===k?" on":""),onclick:()=>{sparkTab=k;ls.set("stab",k);sparkView()}},t)));
- const sc=h("div",{class:"scr"},tabs,box);
- show(tbar("Sparks",ib("plus",()=>sparkCompose())),sc);
- const load=async()=>{
-  let q=sb.from("sparks").select(SQ).is("parent_id",null).order("created_at",{ascending:false}).limit(40);
-  if(sparkTab==="fol")q=q.in("owner",[...myFollowing,me.id]);
-  const {data}=await q;
-  const els=await sparkEls(data||[]);
-  box.replaceChildren(...(els.length?els:[h("div",{class:"empty"},sparkTab==="fol"?"Follow people to see their Sparks.":"No Sparks yet. Tap + to post the first one.")]));
- };
- load();pull(sc,load);
-}
-async function sparkEls(rows){
- const oids=[...new Set(rows.filter(r=>r.repost_of).map(r=>r.repost_of))];
- const om={};
- if(oids.length){const {data}=await sb.from("sparks").select(SQ).in("id",oids);(data||[]).forEach(x=>{om[x.id]=x})}
- const items=rows.map(r=>r.repost_of?{s:om[r.repost_of],by:r.profiles}:{s:r}).filter(i=>i.s&&!myBlocks.has(i.s.owner));
- const idl=[...new Set(items.map(i=>i.s.id))];
- if(!idl.length)return[];
- const q=await Promise.all([sb.from("spark_likes").select("spark_id,user_id").in("spark_id",idl),sb.from("sparks").select("parent_id").in("parent_id",idl),sb.from("sparks").select("repost_of,owner").in("repost_of",idl)]);
- const d={lk:q[0].data||[],rp:q[1].data||[],rs:q[2].data||[]};
- return items.map(i=>sparkCard(i,d));
-}
-function sparkCard(it,d,big){
- const s=it.s,pr=s.profiles||{username:"user"};
- let liked=d.lk.some(l=>l.spark_id===s.id&&l.user_id===me.id),nl=d.lk.filter(l=>l.spark_id===s.id).length;
- let rep=d.rs.some(r=>r.repost_of===s.id&&r.owner===me.id),nr=d.rs.filter(r=>r.repost_of===s.id).length;
- const nc=d.rp.filter(r=>r.parent_id===s.id).length;
- const lc=h("span",{},nl?String(nl):""),rc=h("span",{},nr?String(nr):"");
- const lb=h("button",{class:"sa-b"}),rb=h("button",{class:"sa-b"});
- const setL=()=>{lb.replaceChildren(ic("heart",20,liked),lc);lb.className="sa-b"+(liked?" on":"")},setR=()=>{rb.replaceChildren(ic("repost",20),rc);rb.className="sa-b"+(rep?" on":"")};setL();setR();
- lb.onclick=async()=>{liked=!liked;nl+=liked?1:-1;lc.textContent=nl?String(nl):"";setL();if(liked)await sb.from("spark_likes").insert({spark_id:s.id,user_id:me.id});else await sb.from("spark_likes").delete().eq("spark_id",s.id).eq("user_id",me.id)};
- rb.onclick=async()=>{
-  if(rep){rep=false;nr--;await sb.from("sparks").delete().eq("owner",me.id).eq("repost_of",s.id)}
-  else{rep=true;nr++;const {error}=await sb.from("sparks").insert({owner:me.id,repost_of:s.id});if(error){rep=false;nr--;toast(error.message)}else toast("Resparked")}
-  rc.textContent=nr?String(nr):"";setR();
- };
- const body=h("div",{class:"sbody"+(big?" big":""),onclick:big?null:()=>sparkThread(s.id,main)},rich(s.body));
- const el=h("div",{class:"sp"},av(pr,"mini"),h("div",{class:"grow"},
-  it.by?h("div",{class:"rpb"},ic("repost",14)," "+(it.by.username)+" resparked"):null,
-  h("div",{class:"top",style:"padding:0"},h("div",{class:"grow",onclick:()=>profileView(pr.id,main)},nameEl(pr),h("small",{class:"ago"}," · "+ago(s.created_at))),
-   s.owner===me.id?h("button",{class:"ib",onclick:async()=>{if(confirm("Delete this Spark?")){await sb.from("sparks").delete().eq("id",s.id);el.remove()}}},ic("trash",18)):null),
-  body,
-  h("div",{class:"sa"},h("button",{class:"sa-b",onclick:()=>sparkCompose(s.id)},ic("chat",20),h("span",{},nc?String(nc):"")),rb,lb,h("button",{class:"sa-b",onclick:()=>shareSheet("spark",s)},ic("send",20)))));
- return el;
-}
-function sparkCompose(parent){
- const ta=h("textarea",{placeholder:parent?"Write your reply":"What is on your mind?",maxlength:"280"}),cnt=h("small",{class:"ago"},"280");
- ta.oninput=()=>{cnt.textContent=String(280-ta.value.length)};
- const go=h("button",{class:"btn"},parent?"Reply":"Post Spark");
- const bk=sheet(h("b",{},parent?"Reply":"New Spark"),ta,cnt,go);
- go.onclick=async()=>{
-  const t=ta.value.trim();if(!t)return toast("Write something first");
-  go.disabled=true;go.textContent="Posting…";
-  const {error}=await sb.from("sparks").insert({owner:me.id,body:t,parent_id:parent||null});
-  if(error){toast(error.message);go.disabled=false;go.textContent="Post";return}
-  bk.remove();toast(parent?"Reply sent":"Spark posted");if(parent)sparkThread(parent,main);else{tab="spark";main()}
- };
-}
-async function sparkThread(id,back){
- const box=h("div",{class:"scr"},skel(2));
- show(btop("Spark",back||main),box);
- const {data:s}=await sb.from("sparks").select(SQ).eq("id",id).maybeSingle();
- if(!s){box.replaceChildren(h("div",{class:"empty"},"This Spark is not available"));return}
- const {data:rp}=await sb.from("sparks").select(SQ).eq("parent_id",id).order("created_at");
- const all=[s,...(rp||[])],idl=all.map(x=>x.id);
- const q=await Promise.all([sb.from("spark_likes").select("spark_id,user_id").in("spark_id",idl),sb.from("sparks").select("parent_id").in("parent_id",idl),sb.from("sparks").select("repost_of,owner").in("repost_of",idl)]);
- const d={lk:q[0].data||[],rp:q[1].data||[],rs:q[2].data||[]};
- box.replaceChildren(sparkCard({s},d,true),h("h3",{style:"padding:0 14px"},"Replies"),...((rp||[]).filter(r=>!myBlocks.has(r.owner)).map(r=>sparkCard({s:r},d))),(rp&&rp.length)?null:h("div",{class:"empty"},"No replies yet. Be the first!"));
-}
+/* FLIQ */
+async function fliqV(){const b=page("FLIQ",async b=>{b.className="fvx";const {data,error}=await sb.from("fliqs").select("*").order("created_at",{ascending:false}).limit(25);if(error)return b.append(h("div",{class:"empty"},error.message));
+ const rows=(await wp(data)).filter(f=>!blk.has(f.owner));if(!rows.length)return b.append(h("div",{class:"empty"},"No FLIQs yet. Tap ➕ to share one."));
+ const ids=rows.map(f=>f.id),r=await Promise.all([sb.from("fliq_likes").select("fliq_id,user_id").in("fliq_id",ids),sb.from("fliq_comments").select("fliq_id").in("fliq_id",ids)]);
+ const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector("video");if(e.isIntersecting){v.muted=muted;v.play().catch(()=>{})}else{v.pause();v.currentTime=0}}),{root:b,threshold:.7});
+ rows.forEach(f=>{const el=fx(f,r[0].data||[],r[1].data||[]);b.append(el);io.observe(el)});const fit=()=>b.querySelectorAll(".fx").forEach(x=>x.style.height=b.clientHeight+"px");fit();requestAnimationFrame(fit)},null,btn("➕",()=>composer("fliq")))}
+function fx(f,lk,cm){const pr=f.profiles,my=lk.filter(l=>l.fliq_id===f.id);let liked=my.some(l=>l.user_id===me.id),n=my.length,lt=0,tt;
+ const v=h("video",{src:f.video_url,loop:"",playsinline:"",preload:"metadata"}),bar=h("div",{class:"bar"});v.muted=muted;v.ontimeupdate=()=>bar.style.width=v.currentTime/(v.duration||1)*100+"%";
+ const lb=h("button"),sl=()=>{lb.replaceChildren(liked?"❤️":"🤍",h("small",{},n))};sl();
+ const like=async()=>{liked=!liked;n+=liked?1:-1;sl();if(liked)await sb.from("fliq_likes").insert({fliq_id:f.id,user_id:me.id});else await sb.from("fliq_likes").delete().eq("fliq_id",f.id).eq("user_id",me.id)};lb.onclick=like;
+ v.onclick=()=>{const t=Date.now();if(t-lt<300){clearTimeout(tt);const b=h("div",{class:"burst"},"❤️");el.append(b);setTimeout(()=>b.remove(),700);if(!liked)like()}else tt=setTimeout(()=>v.paused?v.play():v.pause(),300);lt=t};
+ const mu=h("button",{class:"mute"},muted?"🔇":"🔊");mu.onclick=()=>{muted=!muted;document.querySelectorAll(".fx video").forEach(x=>x.muted=muted);document.querySelectorAll(".mute").forEach(x=>x.textContent=muted?"🔇":"🔊")};
+ const fb=pr.id!==me.id&&!fol.has(pr.id)?h("button",{class:"sm o",style:"margin-left:8px"},"Follow"):null;if(fb)fb.onclick=async()=>{await follow(pr,fb);fb.remove()};
+ const el=h("div",{class:"fx"},v,mu,h("div",{class:"rail"},h("div",{onclick:()=>profV(pr.id)},av(pr,"s")),lb,h("button",{onclick:()=>comments("fliq_comments","fliq_id",f.id)},"💬",h("small",{},cm.filter(c=>c.fliq_id===f.id).length||"")),h("button",{onclick:()=>{const bk=sheet(h("b",{},"Share FLIQ"),h("button",{class:"btn o",onclick:()=>{bk.remove();friends("Send to",p=>send(p.id,{kind:"video",media_url:f.video_url,body:"FLIQ"}))}},"Send in a message"),h("button",{class:"btn o",onclick:()=>{bk.remove();navigator.clipboard&&navigator.clipboard.writeText(f.video_url);T("Link copied")}},"Copy link"))}},"✈️")),bar,h("div",{class:"info"},h("div",{style:"display:flex;align-items:center"},h("b",{onclick:()=>profV(pr.id)},"@"+pr.username),fb),h("div",{},rich(f.caption))));return el}
