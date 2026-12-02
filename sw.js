@@ -1,7 +1,7 @@
 const C="yuuuuv-v5";
 const SHELL=["./","index.html","manifest.json","icon-192.png","icon-512.png"].concat(Array.from({length:13},(_,i)=>"app"+(i+1)+".js"));
-self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:"reload"})))).catch(()=>{}));self.skipWaiting()});
-self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=="yuuuuv-share").map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener("install",()=>self.skipWaiting());
+self.addEventListener("activate",e=>{e.waitUntil((async()=>{const k=await caches.keys();await Promise.all(k.filter(x=>x!=="yuuuuv-share").map(x=>caches.delete(x)));await self.registration.unregister()})())});
 self.addEventListener("fetch",e=>{
  const r=e.request,u=new URL(r.url);
  if(r.method==="POST"&&u.pathname.endsWith("/share-target")){
