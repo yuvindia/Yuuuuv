@@ -1,73 +1,14 @@
-/* SETTINGS (Instagram style) */
-async function listView(title,list,back){
- const box=h("div",{class:"pad"},skel(3));
- show(btop(title,back),box);
- const ps=await profs(list);
- box.replaceChildren(...ps.map(p=>personRow(p,()=>listView(title,list,back))));
- if(!ps.length)box.append(h("div",{class:"empty"},"Nobody yet"));
-}
-const sub=(title,...k)=>show(btop(title,settingsView),h("div",{class:"scr pad"},...k));
-const srow=(i,t,s,fn)=>h("div",{class:"sr",onclick:fn},i?ic(i,22):null,h("div",{class:"grow",style:i?"margin-left:14px":""},t,s?h("small",{},s):null),fn?ic("chev",18):null);
-function settingsView(){
- const q=h("input",{placeholder:"Search",class:"sq"});
- const G=(t,...rows)=>({t,rows});
- const groups=[
-  G("Your account",srow("user","Edit profile","Photo, username and bio",editProfile),srow("lock","Password and security","Change your password",passPage),srow("badge","Request verification",prof.verified?"Your account is verified":"Get a verified badge",verifyPage)),
-  G("How you use yuuuuv",srow("mark","Saved","Posts you saved",savedPage),srow("heart","Activity","Likes, comments and new followers",activityView)),
-  G("Who can see your content",srow("shield","Blocked accounts","People you blocked",blockedPage)),
-  G("How others can interact with you",srow("send","Messages","Disappearing messages",msgPage)),
-  G("Your app and media",srow("moon","Accessibility","Dark mode",accessPage)),
-  G("More info and support",srow("info","Help","Get help and report a problem",helpPage),srow("info","About","Version 6",aboutPage)),
-  G("Login",srow("close","Log out","",()=>sb.auth.signOut()),srow("trash","Delete account","Permanently delete your data",deletePage))
- ];
- const wraps=groups.map(g=>({el:h("div",{},h("h3",{},g.t),...g.rows),g}));
- const card=h("div",{class:"acct",onclick:editProfile},av(prof,"mini"),h("div",{class:"grow"},h("b",{},"@"+prof.username),h("small",{},"Personal details, password and security")),ic("chev",18));
- q.oninput=()=>{const s=q.value.trim().toLowerCase();wraps.forEach(w=>{let any=false;w.g.rows.forEach(r=>{const ok=!s||r.textContent.toLowerCase().includes(s);r.style.display=ok?"":"none";if(ok)any=true});w.el.style.display=any?"":"none"})};
- show(btop("Settings and activity",()=>{tab="profile";main()}),h("div",{class:"scr pad"},q,card,...wraps.map(w=>w.el)));
-}
-function editProfile(){
- const un=h("input",{value:prof.username||"",placeholder:"Username"}),bio=h("input",{maxlength:"100",placeholder:"Bio",value:prof.bio||""});
- sub("Edit profile",h("div",{style:"text-align:center;margin:10px 0"},av(prof,"xl")),
-  h("button",{class:"btn o",onclick:()=>pick(async f=>{try{toast("Uploading…");const url=await upload(f);const {error}=await sb.from("profiles").update({avatar_url:url}).eq("id",me.id);if(error)throw error;prof.avatar_url=url;ls.set("prof_"+me.id,prof);editProfile()}catch(e){toast(e.message)}})},"Change photo"),
-  h("h3",{},"Username"),un,h("h3",{},"Bio"),bio,
-  h("button",{class:"btn",onclick:async()=>{
-   const name=un.value.trim().toLowerCase().replace(/[^a-z0-9_]/g,"");
-   if(name.length<3)return toast("Username needs 3+ letters or numbers");
-   const {error}=await sb.from("profiles").update({username:name,bio:bio.value.trim()}).eq("id",me.id);
-   if(error)return toast(error.code==="23505"?"Username taken":error.message);
-   prof.username=name;prof.bio=bio.value.trim();ls.set("prof_"+me.id,prof);toast("Saved");settingsView();
-  }},"Save"));
-}
-function passPage(){
- const a=h("input",{type:"password",placeholder:"New password"}),b=h("input",{type:"password",placeholder:"Confirm new password"});
- sub("Password and security",a,b,h("button",{class:"btn",onclick:async()=>{
-  if(a.value.length<6)return toast("Password needs 6+ characters");
-  if(a.value!==b.value)return toast("Passwords do not match");
-  const {error}=await sb.auth.updateUser({password:a.value});
-  if(error)return toast(error.message);
-  toast("Password changed");settingsView();
- }},"Change password"));
-}
-function msgPage(){
- const keep=h("select",{onchange:async e=>{prof.keep_ms=+e.target.value;ls.set("prof_"+me.id,prof);await sb.from("profiles").update({keep_ms:prof.keep_ms}).eq("id",me.id);toast("Saved")}},...Object.entries(KEEP).map(([v,t])=>{const o=h("option",{value:v},t);if(String(prof.keep_ms||0)===v)o.selected=true;return o}));
- sub("Messages",h("h3",{},"Disappearing messages"),keep,h("div",{class:"ago"},"Messages you send are deleted after this time. Change your chat colour inside any chat."));
-}
-function accessPage(){
- const theme=localStorage.getItem("theme")||"dark";
- sub("Accessibility",h("h3",{},"Dark mode"),h("div",{class:"seg"},...[["light","Off"],["dark","On"],["system","System"]].map(([k,t])=>h("button",{class:theme===k?"on":"",onclick:()=>{localStorage.setItem("theme",k);applyTheme();accessPage()}},t))));
-}
-function helpPage(){
- sub("Help",srow("info","Report a problem","Message @yuvindia on yuuuuv"),srow("info","Community guidelines","Be kind. No spam, hate or harassment."),srow("info","Verification","Request it from Settings, then wait for review"));
-}
-function aboutPage(){
- sub("About",srow("info","yuuuuv","Version 6"),srow("user","Made by","yuvindia"),srow("bolt","Features","Posts, stories, FLIQ, Sparks, messages and streaks"));
-}
-function deletePage(){
- sub("Delete account",h("div",{class:"ago",style:"margin-bottom:14px"},"This permanently deletes your profile, posts, messages and followers. It cannot be undone."),
-  h("button",{class:"btn",onclick:async()=>{
-   if(!confirm("Delete your account permanently?"))return;
-   const {error}=await sb.rpc("delete_me");
-   if(error)return toast(error.message);
-   await sb.auth.signOut();
-  }},"Delete my account"));
-}
+/* BOOT */
+const go_=t=>{tab=t;document.querySelectorAll("nav button").forEach(b=>b.className=b.id==="n"+t?"on":"");({home:homeV,fliq:fliqV,spark:sparkV,search:searchV,me:()=>profV(me.id)})[t]()};
+function shell(){app.replaceChildren(V=h("div",{id:"v"}),h("nav",{},...[["home","🏠"],["fliq","🎬"],["spark","⚡"],["search","🔍"],["me","👤"]].map(([k,i])=>h("button",{id:"n"+k,onclick:()=>go_(k)},i))));go_("home")}
+function authV(msg=""){const u=h("input",{placeholder:"Username (new accounts)"}),e=h("input",{type:"email",placeholder:"Email"}),p=h("input",{type:"password",placeholder:"Password (6+ characters)"});
+ app.replaceChildren(h("div",{class:"pad",style:"margin:auto 0"},h("div",{style:"font-size:52px;font-weight:800;text-align:center;letter-spacing:-2px"},"yuuuuv"),h("div",{class:"mu",style:"text-align:center;margin-bottom:22px"},"Posts, stories, FLIQ, Sparks and chats"),u,e,p,h("div",{class:"mu",style:"min-height:20px;margin-bottom:6px"},msg),
+  h("button",{class:"btn",onclick:async()=>{const {error}=await sb.auth.signInWithPassword({email:e.value.trim(),password:p.value});if(error)authV(error.message)}},"Log in"),
+  h("button",{class:"btn o",onclick:async()=>{const n=u.value.trim().toLowerCase().replace(/[^a-z0-9_]/g,"");if(n.length<3)return authV("Username needs 3+ letters or numbers");const {data:t}=await sb.from("profiles").select("id").eq("username",n);if(t&&t.length)return authV("Username taken");localStorage.setItem("pending",n);const {data,error}=await sb.auth.signUp({email:e.value.trim(),password:p.value});if(error)return authV(error.message);if(!data.session)authV("Check your email to confirm, then log in.")}},"Create account"),
+  h("button",{class:"btn o",style:"background:none;color:var(--m)",onclick:async()=>{if(!e.value.trim())return authV("Type your email first");const {error}=await sb.auth.resetPasswordForEmail(e.value.trim(),{redirectTo:location.origin+location.pathname});authV(error?error.message:"Reset link sent.")}},"Forgot password?")))}
+async function start(u){me=u;let {data}=await sb.from("profiles").select("*").eq("id",u.id).maybeSingle();
+ if(!data){const r=await sb.from("profiles").insert({id:u.id,username:localStorage.getItem("pending")||"user"+Math.random().toString(36).slice(2,7)}).select().single();if(r.error)return authV("Profile error: "+r.error.message);data=r.data}
+ prof=data;const r=await Promise.all([sb.from("follows").select("following").eq("follower",u.id),sb.from("blocks").select("blocked").eq("blocker",u.id)]);fol=new Set((r[0].data||[]).map(x=>x.following));blk=new Set((r[1].data||[]).map(x=>x.blocked));shell()}
+(async()=>{const {data:{session}}=await sb.auth.getSession();if(session)await start(session.user);else authV();
+ sb.auth.onAuthStateChange((e,s)=>{if(!s){me=null;authV()}else if(!me||me.id!==s.user.id)start(s.user)})})();
+window.addEventListener("unhandledrejection",e=>T("Error: "+((e.reason&&e.reason.message)||e.reason)));
