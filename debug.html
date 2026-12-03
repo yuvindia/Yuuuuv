@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:14px system-ui;padding:14px;background:#111;color:#fff"><h3>yuuuuv debug</h3><pre id="log" style="white-space:pre-wrap"></pre><div id="app" style="display:none">Loading…</div>
+<script>
+var L=document.getElementById("log");function log(t){L.textContent+=t+"\n"}
+window.addEventListener("error",function(e){log("ERROR: "+(e.message||("failed to load "+(e.target&&e.target.src)))+(e.lineno?" (line "+e.lineno+")":""))},true);
+window.addEventListener("unhandledrejection",function(e){log("REJECTED: "+((e.reason&&e.reason.message)||e.reason))});
+log("start");
+var s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js";
+s.onload=function(){log("supabase library loaded");for(var i=1;i<=13;i++){(function(i){var x=document.createElement("script");x.src="app"+i+".js?d="+Date.now();x.async=false;x.onload=function(){log("loaded app"+i+".js")};x.onerror=function(){log("FAILED app"+i+".js")};document.body.appendChild(x)})(i)}
+setTimeout(function(){log("main is "+typeof main);log("screen text: "+document.getElementById("app").textContent.slice(0,200));log("done")},6000)};
+s.onerror=function(){log("FAILED to load the supabase library")};
+document.body.appendChild(s);
+</script></body>
