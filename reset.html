@@ -1,0 +1,10 @@
+<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:17px system-ui;padding:24px;background:#111;color:#fff;line-height:1.6"><h2>Resetting yuuuuv…</h2><div id="o">Working…</div>
+<script>
+(async function(){
+ var o=document.getElementById("o");
+ try{var rs=await navigator.serviceWorker.getRegistrations();for(var r of rs)await r.unregister()}catch(e){}
+ try{var ks=await caches.keys();for(var k of ks)await caches.delete(k)}catch(e){}
+ o.innerHTML="Done ✓<br>Opening the app…";
+ setTimeout(function(){location.replace("./?fresh="+Date.now())},1500);
+})();
+</script></body>
