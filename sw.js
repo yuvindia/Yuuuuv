@@ -1,6 +1,5 @@
-const C="yuuuuv-v5";
-const SHELL=["./","index.html","manifest.json","icon-192.png","icon-512.png"].concat(Array.from({length:13},(_,i)=>"app"+(i+1)+".js"));
-self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:"reload"})))).catch(()=>{}));self.skipWaiting()});
+const C="yuuuuv-v6";
+self.addEventListener("install",()=>self.skipWaiting());
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=="yuuuuv-share").map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{
  const r=e.request,u=new URL(r.url);
@@ -13,9 +12,5 @@ self.addEventListener("fetch",e=>{
  }
  if(r.method!=="GET")return;
  if(u.origin!==location.origin&&u.hostname!=="cdn.jsdelivr.net")return;
- e.respondWith(caches.open(C).then(async c=>{
-  const hit=await c.match(r,{ignoreSearch:true});
-  const net=fetch(r).then(res=>{if(res.ok||res.type==="opaque")c.put(r.url.split("?")[0],res.clone());return res}).catch(()=>hit);
-  return hit||net;
- }));
+ e.respondWith(fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(C).then(c=>c.put(r,cp))}return res}).catch(()=>caches.match(r,{ignoreSearch:true})));
 });
