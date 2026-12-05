@@ -5,7 +5,7 @@ async function savedPage(){
  const l=[...mySaves];
  if(!l.length){box.replaceChildren(h("div",{class:"empty"},"Nothing saved yet. Tap the bookmark on a post."));return}
  const {data}=await sb.from("posts").select(SQ).in("id",l);
- box.replaceChildren(h("div",{class:"xg"},...(data||[]).filter(x=>x.media_url).map(x=>h("div",{class:"tile",onclick:()=>viewPost(x)},h("img",{src:x.media_url,loading:"lazy"})))));
+ const sv=(data||[]).filter(x=>x.media_url);box.replaceChildren(h("div",{class:"xg"},...sv.map((x,k)=>h("div",{class:"tile",onclick:()=>openPostViewer(sv,k)},h("img",{src:x.media_url,loading:"lazy"})))));
 }
 async function blockedPage(){
  const box=h("div",{class:"pad"},skel(2));
