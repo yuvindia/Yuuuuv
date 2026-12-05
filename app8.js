@@ -45,21 +45,21 @@ function openSnap(m,done){
 }
 
 /* SEARCH / EXPLORE */
-function vtile(f){
+function vtile(f,list,i){
  const v=h("video",{src:f.video_url+"#t=0.5",preload:"metadata",playsinline:""});v.muted=true;
- return h("div",{class:"tile vid",onclick:()=>viewVideo(f)},v,h("span",{class:"pl"},ic("fliq",18)));
+ return h("div",{class:"tile vid",onclick:()=>openReels(list||[f],i||0)},v,h("span",{class:"pl"},ic("fliq",18)));
 }
-function viewVideo(f){
- const pr=f.profiles||{username:"user"};
- const v=h("video",{src:f.video_url,controls:"",autoplay:"",playsinline:"",loop:""});
- const o=h("div",{id:"ov"},v,h("div",{class:"ovt"},h("b",{},"@"+pr.username),h("span",{class:"ago"},f.caption?" · "+f.caption:"")),h("button",{class:"ovx",onclick:()=>{v.pause();o.remove()}},ic("close")));
- document.body.append(o);
-}
+function viewVideo(f){openReels([f],0)}
 function drawExplore(ex,items){
  ex.replaceChildren();
  const l=items.filter(it=>!myBlocks.has(it.d.owner));
  if(!l.length){ex.append(h("div",{class:"empty"},"Nothing to explore yet. Be the first to post!"));return}
- ex.append(h("div",{class:"xg"},...l.map(it=>it.k==="p"?h("div",{class:"tile",onclick:()=>viewPost(it.d)},h("img",{src:it.d.media_url,loading:"lazy",decoding:"async"})):vtile(it.d))));
+ const posts=l.filter(it=>it.k==="p").map(it=>it.d),vids=l.filter(it=>it.k==="v").map(it=>it.d);
+ let pi=0,vi=0;
+ ex.append(h("div",{class:"xg"},...l.map(it=>{
+  if(it.k==="p"){const k=pi++;return h("div",{class:"tile",onclick:()=>openPostViewer(posts,k)},h("img",{src:it.d.media_url,loading:"lazy",decoding:"async"}))}
+  const k=vi++;return vtile(it.d,vids,k);
+ })));
 }
 async function loadExplore(ex){
  const r=await Promise.all([sb.from("posts").select(SQ).not("media_url","is",null).order("created_at",{ascending:false}).limit(30),sb.from("fliqs").select(SQ).order("created_at",{ascending:false}).limit(20)]);
