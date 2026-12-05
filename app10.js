@@ -43,8 +43,8 @@ async function profileView(uid,back){
   tabEls.forEach(([k,e])=>{e.className="pt"+(ptab===k?" on":"")});
   cont.replaceChildren();
   const media=posts.filter(x=>x.media_url);
-  if(ptab==="grid")cont.append(media.length?h("div",{class:"grid"},...media.map(x=>h("img",{src:x.media_url,loading:"lazy",onclick:()=>viewPost(x)}))):h("div",{class:"empty"},"No posts yet"));
-  else if(ptab==="fq")cont.append(fq.length?h("div",{class:"xg"},...fq.map(x=>vtile(x))):h("div",{class:"empty"},"No FLIQs yet"));
+  if(ptab==="grid")cont.append(media.length?h("div",{class:"grid"},...media.map((x,k)=>h("img",{src:x.media_url,loading:"lazy",onclick:()=>openPostViewer(media,k)}))):h("div",{class:"empty"},"No posts yet"));
+  else if(ptab==="fq")cont.append(fq.length?h("div",{class:"xg"},...fq.map((x,k)=>vtile(x,fq,k))):h("div",{class:"empty"},"No FLIQs yet"));
   else{
    cont.append(skel(1));
    sb.from("sparks").select(SQ).eq("owner",uid).is("parent_id",null).order("created_at",{ascending:false}).limit(30).then(async rs=>{const els=await sparkEls(rs.data||[]);if(ptab!=="txt")return;cont.replaceChildren(...(els.length?els:[h("div",{class:"empty"},"No Sparks yet")]))});
