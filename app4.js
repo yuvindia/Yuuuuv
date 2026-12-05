@@ -1,10 +1,13 @@
 /* HOME */
 let homeTab=ls.get("htab","for");
 async function fetchFeed(kind){
- let q=sb.from("posts").select(SQ).order("created_at",{ascending:false}).limit(30);
- if(kind==="fol")q=q.in("owner",[...myFollowing,me.id]);
- const {data:ps,error}=await q;
- if(error)throw error;
+ const mk=sel=>{let q=sb.from("posts").select(sel).order("created_at",{ascending:false}).limit(30);if(kind==="fol")q=q.in("owner",[...myFollowing,me.id]);return q};
+ let {data:ps,error}=await mk(SQ);
+ if(error){
+  const r2=await mk("*");if(r2.error)throw r2.error;ps=r2.data||[];
+  const pm={};(await profs([...new Set(ps.map(p=>p.owner))])).forEach(x=>{pm[x.id]=x});ps.forEach(p=>{p.profiles=pm[p.owner]||null});
+ }
+ ps=ps||[];
  const pid=ps.map(p=>p.id);let lk=[],cm=[];
  if(pid.length){const r=await Promise.all([sb.from("post_likes").select("post_id,user_id").in("post_id",pid),sb.from("comments").select("post_id").in("post_id",pid)]);lk=r[0].data||[];cm=r[1].data||[]}
  const d={ps,lk,cm};ls.set("feed_"+kind,d);return d;
@@ -30,11 +33,16 @@ function renderFeed(box,d){
  box.replaceChildren();
  const ps=d.ps.filter(p=>!myBlocks.has(p.owner));
  if(!ps.length){box.append(h("div",{class:"empty"},homeTab==="fol"?"Follow people to see their posts here.":"No posts yet. Tap + to share a photo."));suggest(box);return}
- ps.forEach(p=>box.append(card(p,d.lk,d.cm)));
+ ps.forEach(p=>{try{box.append(card(p,d.lk,d.cm))}catch(e){}});
 }
 async function loadFeed(box){
- try{const d=await fetchFeed(homeTab);if(document.body.contains(box))renderFeed(box,d)}
- catch(e){if(!ls.get("feed_"+homeTab)){box.replaceChildren(h("div",{class:"empty"},"Could not load the feed. ",h("br"),h("button",{class:"sm",onclick:()=>{box.replaceChildren(skel(2));loadFeed(box)}},"Try again")))}toast("Feed: "+(e.message||"error"))}
+ let d;
+ try{d=await fetchFeed(homeTab)}
+ catch(e){
+  if(!ls.get("feed_"+homeTab))box.replaceChildren(h("div",{class:"empty"},"Could not load the feed.",h("br"),h("small",{class:"ago"},(e&&e.message)||String(e)),h("br"),h("br"),h("button",{class:"sm",onclick:()=>{box.replaceChildren(skel(2));loadFeed(box)}},"Try again")));
+  return;
+ }
+ if(document.body.contains(box))renderFeed(box,d);
 }
 function viewStories(arr,i=0){
  const g=arr[i],pr=g.profiles||{username:"user"},vid=isVid(g.media_url);
@@ -70,12 +78,20 @@ function card(p,lk,cm){
   return el;
  }
  let lt=0;
- const img=h("img",{class:"pic",src:p.media_url,loading:"lazy",decoding:"async"}),pw=h("div",{class:"pw"},img);
+ const img=h("img",{class:"pic",src:p.media_url,loading:"lazy",decoding:"async"}),pw=h("div",{class:"pw"},img);img.style.opacity="0";img.style.transition="opacity .35s";img.onload=img.onerror=()=>{img.style.opacity="1"};
  img.onclick=()=>{const t=Date.now();if(t-lt<320){const b=h("div",{class:"burst"},ic("heart",96,true));pw.append(b);setTimeout(()=>b.remove(),700);if(!liked)doLike()}lt=t};
  el=h("div",{class:"card"},h("div",{class:"top"},av(pr,"mini"),name,more),pw,acts,p.caption?h("div",{class:"cap"},nameEl(pr)," ",rich(p.caption)):null);
  return el;
 }
-async function viewPost(x){
- const r=await Promise.all([sb.from("post_likes").select("post_id,user_id").eq("post_id",x.id),sb.from("comments").select("post_id").eq("post_id",x.id)]);
- sheet(card(x,r[0].data||[],r[1].data||[]));
-  }
+async function viewPost(x){openPostViewer([x],0)}
+document.head.appendChild(Object.assign(document.createElement("style"),{textContent:"#pv,#rv{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column}#rv{background:#000}.pvbox{flex:1;overflow:auto;overscroll-behavior:contain;position:relative}.bk{z-index:70!important}"}));
+async function openPostViewer(list,i){
+ const idl=list.map(x=>x.id);
+ const r=await Promise.all([sb.from("post_likes").select("post_id,user_id").in("post_id",idl),sb.from("comments").select("post_id").in("post_id",idl)]);
+ const lk=r[0].data||[],cm=r[1].data||[];
+ const box=h("div",{class:"pvbox"});
+ list.forEach(p=>{try{box.append(card(p,lk,cm))}catch(e){}});
+ const o=h("div",{id:"pv"},h("header",{},ib("back",()=>o.remove()),h("span",{class:"ttl"},"Posts")),box);
+ document.body.append(o);
+ setTimeout(()=>{const t=box.children[i];if(t)box.scrollTop=t.offsetTop},60);
+}
