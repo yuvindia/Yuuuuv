@@ -43,9 +43,23 @@ function fliqItem(f,lk,cm,H){
  const fb=h("button",{class:"rfol"+(myFollowing.has(pr.id)||pr.id===me.id?" hid":"")},"Follow");
  fb.onclick=async()=>{await toggleFollow(pr,fb,"rfol");fb.className="rfol hid"};
  el.append(vid,pi,h("div",{class:"side"},
-  h("div",{class:"ravw",onclick:()=>profileView(pr.id,()=>{tab="fliq";main()})},av(pr)),
+  h("div",{class:"ravw",onclick:()=>goProf(pr.id)},av(pr)),
   lb,ln,h("button",{class:"rb",onclick:()=>openComments(f.id,"fliq")},ic("chat",32)),h("div",{class:"rn"},nc?String(nc):"Chat"),
   h("button",{class:"rb",onclick:()=>shareSheet("fliq",f)},ic("send",30)),h("div",{class:"rn"},"Share"),mu),
-  h("div",{class:"info"},h("div",{style:"display:flex;align-items:center;gap:8px"},h("b",{onclick:()=>profileView(pr.id,()=>{tab="fliq";main()})},"@"+pr.username),badge(pr),fb),h("div",{class:"rcap"},rich(f.caption||""))),bar);
+  h("div",{class:"info"},h("div",{style:"display:flex;align-items:center;gap:8px"},h("b",{onclick:()=>goProf(pr.id)},"@"+pr.username),badge(pr),fb),h("div",{class:"rcap"},rich(f.caption||""))),bar);
  return el;
+}
+
+function goProf(id){const o=document.getElementById("rv");if(o){o.querySelectorAll("video").forEach(v=>v.pause());o.remove()}profileView(id,()=>{tab="fliq";main()})}
+async function openReels(list,start){
+ const idl=list.map(f=>f.id);
+ const r=await Promise.all([sb.from("fliq_likes").select("fliq_id,user_id").in("fliq_id",idl),sb.from("fliq_comments").select("fliq_id").in("fliq_id",idl)]);
+ const H=window.innerHeight,box=h("div",{class:"reels"});
+ const close=()=>{o.querySelectorAll("video").forEach(v=>v.pause());o.remove()};
+ const back=h("button",{class:"ovx",onclick:close},ic("back"));back.style.left="12px";back.style.right="auto";
+ const o=h("div",{id:"rv"},box,back);
+ document.body.append(o);
+ const io=new IntersectionObserver(es=>es.forEach(e=>{const it=e.target;if(e.isIntersecting&&e.intersectionRatio>=.6){if(it.go)it.go()}else if(it.stop)it.stop()}),{root:box,threshold:[0,.6]});
+ list.forEach(f=>{const it=fliqItem(f,r[0].data||[],r[1].data||[],H);box.append(it);io.observe(it)});
+ setTimeout(()=>{box.scrollTop=start*H},60);
 }
