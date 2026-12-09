@@ -19,10 +19,10 @@ setTimeout(function(){s.classList.add("go")},400);
 var iv=setInterval(function(){var a=document.getElementById("app"),el=Date.now()-t0;
 if((el>2600&&a&&a.textContent!=="Loading…")||el>9000){s.classList.add("out");setTimeout(function(){s.remove()},500);clearInterval(iv)}},100)})();
 window.addEventListener("error",function(e){var a=document.getElementById("app");if(a&&a.textContent==="Loading…")a.textContent="Error: "+(e.message||("could not load "+(e.target&&e.target.src)))},true);
-setTimeout(function(){var a=document.getElementById("app");if(a&&a.textContent==="Loading…"&&!window.__ok)a.textContent="app1.js did not start. Check that app1.js to app16.js all exist."},8000);
+setTimeout(function(){var a=document.getElementById("app");if(a&&a.textContent==="Loading…"&&!window.__ok)a.textContent="app1.js did not start. Check that app1.js to app17.js all exist."},8000);
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
 <script>
-(function(){var f=[];for(var i=1;i<=12;i++)f.push("app"+i+".js");f.push("app16.js","app13.js","app14.js","app15.js");f.forEach(function(n){var s=document.createElement("script");s.src=n+"?v=10";s.async=false;document.body.appendChild(s)})})();
+(function(){var f=[];for(var i=1;i<=12;i++)f.push("app"+i+".js");f.push("app16.js","app13.js","app14.js","app15.js","app17.js");f.forEach(function(n){var s=document.createElement("script");s.src=n+"?v=11";s.async=false;document.body.appendChild(s)})})();
 </script>
 </body></html>
